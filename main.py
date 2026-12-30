@@ -3,64 +3,87 @@ import json
 
 from agents.writer import build_prompt, validate_story, save_story
 from agents.director import create_production_plan
+from agents.compliance import audit_story
+
+
+def save_json(data: dict, path: str):
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=4)
 
 
 def main():
     print("=== AI CONTENT FACTORY ===")
 
-    # Tema de demonstração
     topic = "Uma pessoa descobre um segredo inesperado"
 
-    # Etapa 1: preparar o roteiro
-    print("\n[1/3] Preparando roteiro...")
+    print("\n[1/4] Preparando roteiro...")
 
     prompt = build_prompt(topic)
+    print("Prompt preparado.")
 
-    print("Prompt preparado com sucesso.")
-
-    # Temporariamente usamos uma história de teste.
-    # Posteriormente, o modelo de IA preencherá essa estrutura.
+    # História temporária para testar o sistema.
     story = {
         "title": "O segredo inesperado",
-        "hook": "Ele encontrou algo que mudou tudo.",
+        "hook": "Lucas encontrou algo que mudaria sua vida.",
         "scenes": [
             {
                 "scene": 1,
-                "narration": "Lucas encontrou uma caixa antiga no sótão.",
-                "visual_description": "Um jovem encontra uma caixa em um sótão."
+                "narration": "Lucas encontrou uma caixa antiga no sótão de sua casa.",
+                "visual_description": "Um jovem encontra uma caixa antiga em um sótão."
             },
             {
                 "scene": 2,
-                "narration": "Dentro dela havia uma fotografia misteriosa.",
-                "visual_description": "Close em uma fotografia antiga."
+                "narration": "Dentro dela havia fotografias e cartas de muitos anos atrás.",
+                "visual_description": "Fotografias e cartas antigas espalhadas sobre uma mesa."
             },
             {
                 "scene": 3,
-                "narration": "A fotografia revelava um segredo da família.",
-                "visual_description": "O jovem observa a fotografia surpreso."
+                "narration": "Uma das cartas revelava um segredo desconhecido pela família.",
+                "visual_description": "O jovem lê uma carta antiga com expressão de surpresa."
             }
         ],
-        "ending": "Lucas decidiu investigar o passado da família."
+        "ending": "Lucas decidiu investigar aquela descoberta e conhecer melhor o passado de sua família."
     }
 
-    # Etapa 2: validar roteiro
-    print("\n[2/3] Validando roteiro...")
+    print("\n[2/4] Validando roteiro...")
 
     if not validate_story(story):
-        raise ValueError("O roteiro não passou na validação.")
+        raise ValueError("O roteiro possui estrutura inválida.")
 
     save_story(story, "output/story.json")
 
-    # Etapa 3: criar plano audiovisual
-    print("\n[3/3] Criando plano de produção...")
+    print("\n[3/4] Executando Compliance Agent...")
+
+    report = audit_story(story)
+
+    save_json(report, "output/compliance_report.json")
+
+    print(f"Status: {report['status']}")
+
+    for issue in report["issues"]:
+        print(f"[ERRO] {issue}")
+
+    for warning in report["warnings"]:
+        print(f"[AVISO] {warning}")
+
+    if not report["approved"]:
+        print("\nProdução bloqueada: roteiro reprovado.")
+        return
+
+    if report["manual_review_required"]:
+        print("\nATENÇÃO: revisão humana necessária antes da publicação.")
+
+    print("\n[4/4] Criando plano audiovisual...")
 
     plan = create_production_plan(story)
 
-    with open("output/production_plan.json", "w", encoding="utf-8") as file:
-        json.dump(plan, file, ensure_ascii=False, indent=4)
+    save_json(plan, "output/production_plan.json")
 
     print("\nProdução preparada com sucesso!")
-    print(f"Duração estimada: {plan['total_duration_seconds']} segundos")
+    print(
+        f"Duração estimada: "
+        f"{plan['total_duration_seconds']} segundos"
+    )
 
 
 if __name__ == "__main__":
