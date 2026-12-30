@@ -1,0 +1,31 @@
+
+name: AI Content Factory
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Execute production pipeline
+        run: python main.py
+
+      - name: Upload production files
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-output
+          path: output/
+          retention-days: 7
