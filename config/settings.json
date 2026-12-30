@@ -1,0 +1,25 @@
+
+{
+  "project": {
+    "name": "AI Content Factory",
+    "language": "pt-BR",
+    "platform": "TikTok",
+    "content_type": "fictional_stories",
+    "videos_per_week": 5
+  },
+  "production": {
+    "voice": "pt-BR",
+    "visual_style": "mixed",
+    "subtitles": true,
+    "aspect_ratio": "9:16",
+    "resolution": "1080x1920",
+    "fps": 30
+  },
+  "automation": {
+    "automatic_script_generation": true,
+    "automatic_narration": true,
+    "automatic_rendering": true,
+    "automatic_publication": false,
+    "manual_quality_check": true
+  }
+}
