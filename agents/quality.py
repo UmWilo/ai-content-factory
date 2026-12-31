@@ -1,11 +1,19 @@
-
 import json
 from pathlib import Path
 
 from llama_cpp import Llama
 
 
-MODEL_PATH = Path("models/qwen2.5-1.5b-instruct-q4_k_m.gguf")
+MODEL_PATH = Path("models/Qwen3-4B-Q4_K_M.gguf")
+
+REQUIRED_SCORES = [
+    "coherence",
+    "progression",
+    "character_consistency",
+    "originality",
+    "hook",
+    "ending"
+]
 
 
 def evaluate_story(story: dict) -> dict:
@@ -14,57 +22,56 @@ def evaluate_story(story: dict) -> dict:
             f"Modelo não encontrado: {MODEL_PATH}"
         )
 
-    print("Carregando avaliador narrativo...")
+    print("Carregando avaliador narrativo Qwen3-4B...")
 
     model = Llama(
         model_path=str(MODEL_PATH),
-        n_ctx=4096,
+        n_ctx=8192,
         n_threads=4,
         n_gpu_layers=0,
         verbose=False
     )
 
     prompt = f"""
-Analise criticamente a seguinte história fictícia,
-destinada a um vídeo curto de entretenimento.
+Avalie criticamente a história fictícia abaixo, destinada a um vídeo
+curto de entretenimento em português brasileiro.
 
 HISTÓRIA:
 {json.dumps(story, ensure_ascii=False, indent=2)}
 
-Avalie os seis critérios abaixo com notas de 0 a 10:
+Dê uma nota de 0 a 10 para cada critério:
 
 1. coherence:
-As cenas fazem sentido em conjunto? Existem contradições?
+A sequência de acontecimentos faz sentido? Existem contradições?
 
 2. progression:
-Cada cena acrescenta informações ou acontecimentos relevantes?
-A história realmente evolui?
+Cada cena acrescenta informação ou faz a história avançar?
 
 3. character_consistency:
-Os personagens mantêm características e comportamentos coerentes?
+As ações e características dos personagens permanecem coerentes?
 
 4. originality:
-A premissa e o desenvolvimento apresentam criatividade?
-Evite premiar histórias genéricas.
+A premissa e o desenvolvimento evitam clichês e apresentam elementos próprios?
 
 5. hook:
-O início desperta curiosidade e cria vontade de continuar assistindo?
+O começo desperta curiosidade e incentiva a continuar assistindo?
 
 6. ending:
-O final resolve o conflito e entrega uma conclusão satisfatória?
-Evite finais que apenas repetem informações anteriores.
+O final resolve o conflito e oferece uma conclusão satisfatória?
 
-REGRAS:
-- Seja rigoroso e não distribua notas altas facilmente.
-- Não confunda estrutura válida com qualidade narrativa.
-- Identifique repetições desnecessárias.
-- Identifique acontecimentos sem explicação.
-- Identifique contradições entre cenas.
-- Não invente problemas que não estejam presentes.
-- Justifique os problemas encontrados com exemplos da história.
-- Considere a história inteira, não apenas cenas isoladas.
+REGRAS DE AVALIAÇÃO:
+- Use toda a escala de 0 a 10 de maneira criteriosa.
+- Nota 0 significa que o critério está ausente ou é impossível de avaliar.
+- Não atribua nota 0 apenas porque a história tem problemas.
+- Notas baixas precisam corresponder a falhas concretas presentes no texto.
+- Não invente personagens, acontecimentos ou contradições.
+- Diferencie ausência de contradição de ausência de tensão narrativa.
+- Aponte problemas com exemplos específicos da história.
+- Registre também os pontos fortes reais.
+- Avalie a história inteira, não apenas frases isoladas.
+- Não aprove automaticamente uma história só porque ela possui seis cenas.
 
-Responda exclusivamente com JSON válido:
+Responda exclusivamente com JSON válido, sem Markdown:
 
 {{
     "scores": {{
@@ -76,12 +83,12 @@ Responda exclusivamente com JSON válido:
         "ending": 0
     }},
     "issues": [
-        "Descrição objetiva do problema"
+        "Problema específico acompanhado de justificativa"
     ],
     "strengths": [
-        "Ponto positivo identificado"
+        "Ponto forte específico da história"
     ],
-    "summary": "Avaliação geral da história"
+    "summary": "Síntese fundamentada da avaliação"
 }}
 """
 
@@ -92,9 +99,9 @@ Responda exclusivamente com JSON válido:
             {
                 "role": "system",
                 "content": (
-                    "Você é um editor profissional especializado "
-                    "em roteiros de entretenimento. Seja rigoroso, "
-                    "imparcial e fundamentado. Responda somente JSON."
+                    "Você é um editor profissional especializado em roteiros. "
+                    "Seja criterioso, imparcial e fundamentado no texto. "
+                    "Não invente problemas. Responda somente com JSON válido."
                 )
             },
             {
@@ -105,31 +112,26 @@ Responda exclusivamente com JSON válido:
         response_format={"type": "json_object"},
         temperature=0.2,
         top_p=0.9,
-        max_tokens=1200
+        max_tokens=1600
     )
 
     content = response["choices"][0]["message"]["content"]
-
     if not content:
         raise ValueError("O avaliador retornou uma resposta vazia.")
 
-    result = json.loads(content)
+    try:
+        result = json.loads(content)
+    except json.JSONDecodeError as error:
+        raise ValueError(
+            "O avaliador retornou JSON inválido."
+        ) from error
 
     scores = result.get("scores")
-
-    required_scores = [
-        "coherence",
-        "progression",
-        "character_consistency",
-        "originality",
-        "hook",
-        "ending"
-    ]
-
     if not isinstance(scores, dict):
         raise ValueError("O avaliador não retornou notas válidas.")
 
-    for criterion in required_scores:
+    validated_scores = {}
+    for criterion in REQUIRED_SCORES:
         value = scores.get(criterion)
 
         if (
@@ -140,6 +142,13 @@ Responda exclusivamente com JSON válido:
             raise ValueError(
                 f"Nota inválida no critério: {criterion}"
             )
+
+        validated_scores[criterion] = float(value)
+
+    if all(value == 0 for value in validated_scores.values()):
+        raise ValueError(
+            "Avaliação inválida: o modelo atribuiu zero a todos os critérios."
+        )
 
     issues = result.get("issues")
     strengths = result.get("strengths")
@@ -161,22 +170,22 @@ Responda exclusivamente com JSON válido:
         raise ValueError("Resumo da avaliação inválido.")
 
     average_score = round(
-        sum(scores.values()) / len(required_scores),
+        sum(validated_scores.values()) / len(REQUIRED_SCORES),
         1
     )
 
     approved = (
         average_score >= 7
-        and all(scores[key] >= 5 for key in required_scores)
+        and all(validated_scores[key] >= 5 for key in REQUIRED_SCORES)
     )
 
     return {
         "approved": approved,
         "score": average_score,
-        "scores": scores,
+        "scores": validated_scores,
         "issues": issues,
         "strengths": strengths,
         "summary": summary,
         "status": "approved" if approved else "rejected",
-        "evaluation_type": "ai_narrative_analysis"
+        "evaluation_type": "qwen3_4b_narrative_analysis"
     }
