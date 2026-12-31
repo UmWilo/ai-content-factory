@@ -54,7 +54,7 @@ def main():
     print(f"Status: {quality_report['status']}")
 
     for issue in quality_report["issues"]:
-    print(f"[AVISO] {issue}")
+        print(f"[AVISO] {issue}")
 
     if not quality_report["approved"]:
     raise SystemExit("Produção bloqueada: qualidade insuficiente.")
