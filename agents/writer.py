@@ -126,7 +126,7 @@ def generate_story(topic: str) -> dict:
         print(json.dumps(story, ensure_ascii=False, indent=4))
         raise ValueError("O modelo gerou um roteiro inválido.")
 
-return story
+    return story
 
 
 def save_story(story: dict, output_path: str):
