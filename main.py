@@ -5,6 +5,7 @@ from pathlib import Path
 from agents.writer import generate_story, save_story
 from agents.director import create_production_plan
 from agents.compliance import audit_story
+from agents.quality import evaluate_story
 
 
 def save_json(data: dict, path: str):
