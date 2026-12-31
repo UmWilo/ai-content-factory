@@ -57,7 +57,7 @@ def main():
         print(f"[AVISO] {issue}")
 
     if not quality_report["approved"]:
-    raise SystemExit("Produção bloqueada: qualidade insuficiente.")
+       raise SystemExit("Produção bloqueada: qualidade insuficiente.")
 
     if report["manual_review_required"]:
         print("\nRevisão humana necessária antes da publicação.")
