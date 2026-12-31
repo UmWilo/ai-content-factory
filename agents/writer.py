@@ -122,9 +122,11 @@ def generate_story(topic: str) -> dict:
     story = json.loads(content)
 
     if not validate_story(story):
+        print("\n[DEBUG] O modelo gerou uma estrutura inválida:")
+        print(json.dumps(story, ensure_ascii=False, indent=4))
         raise ValueError("O modelo gerou um roteiro inválido.")
 
-    return story
+return story
 
 
 def save_story(story: dict, output_path: str):
