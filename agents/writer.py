@@ -1,11 +1,10 @@
-
 import json
 from pathlib import Path
 
 from llama_cpp import Llama
 
 
-MODEL_PATH = Path("models/qwen2.5-1.5b-instruct-q4_k_m.gguf")
+MODEL_PATH = Path("models/Qwen3-4B-Q4_K_M.gguf")
 
 
 def build_prompt(topic: str) -> str:
@@ -16,29 +15,34 @@ de entretenimento em português brasileiro.
 TEMA: {topic}
 
 REQUISITOS OBRIGATÓRIOS:
-- Comece com um gancho interessante.
-- Crie uma narrativa envolvente e coerente.
-- Desenvolva um conflito ou mistério.
-- Termine com uma conclusão satisfatória.
-- Use linguagem natural e fácil de narrar.
+- Comece com um gancho interessante e específico.
+- Crie uma narrativa envolvente, coerente e fácil de acompanhar.
+- Desenvolva um conflito ou mistério com causa e consequência.
+- Faça cada cena avançar a história.
+- Termine com uma conclusão satisfatória que resolva o conflito.
+- Use linguagem natural, adequada para narração em voz alta.
 - Não copie histórias existentes.
 - Não utilize pessoas reais.
-- Crie EXATAMENTE 6 cenas.
-- Numere as cenas de 1 até 6, sem pular números.
-- Cada cena deve possuir uma narração e uma descrição visual.
-- Cada cena deve acrescentar algo relevante à história.
+- Crie EXATAMENTE 6 cenas, numeradas de 1 a 6.
+- Cada cena deve possuir narração e descrição visual.
+- Mantenha personagens, objetos e acontecimentos consistentes.
+- Evite repetições e acontecimentos sem explicação.
 - Evite conteúdo que viole diretrizes de plataformas.
 
-IMPORTANTE:
-Não produza apenas uma introdução.
-Não encerre a história antes da sexta cena.
-Não omita nenhum campo do JSON.
+ESTRUTURA:
+1. Apresente o gancho e a situação inicial.
+2. Introduza o acontecimento que inicia o conflito.
+3. Desenvolva o mistério ou problema.
+4. Acrescente uma descoberta ou complicação relevante.
+5. Conduza a história à resolução.
+6. Entregue a resolução e prepare a conclusão.
 
-Responda exclusivamente em JSON válido, seguindo esta estrutura:
+Responda exclusivamente em JSON válido, sem Markdown ou texto adicional,
+seguindo esta estrutura:
 
 {{
     "title": "Título da história",
-    "hook": "Frase inicial",
+    "hook": "Frase inicial que desperta curiosidade",
     "scenes": [
         {{
             "scene": 1,
@@ -81,15 +85,13 @@ def validate_story(story: dict) -> bool:
         return False
 
     for field in ["title", "hook", "ending"]:
-        if not isinstance(story.get(field), str):
-            return False
-
-        if not story[field].strip():
+        value = story.get(field)
+        if not isinstance(value, str) or not value.strip():
             return False
 
     scenes = story.get("scenes")
 
-    if not isinstance(scenes, list) or not 4 <= len(scenes) <= 6:
+    if not isinstance(scenes, list) or len(scenes) != 6:
         return False
 
     for index, scene in enumerate(scenes, start=1):
@@ -100,45 +102,47 @@ def validate_story(story: dict) -> bool:
             return False
 
         for field in ["narration", "visual_description"]:
-            if not isinstance(scene.get(field), str):
-                return False
-
-            if not scene[field].strip():
+            value = scene.get(field)
+            if not isinstance(value, str) or not value.strip():
                 return False
 
     return True
 
 
-def generate_story(topic: str) -> dict:
+def load_model() -> Llama:
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
             f"Modelo não encontrado: {MODEL_PATH}"
         )
 
-    print("Carregando modelo de inteligência artificial...")
+    print("Carregando Qwen3-4B...")
 
-    model = Llama(
+    return Llama(
         model_path=str(MODEL_PATH),
-        n_ctx=4096,
+        n_ctx=8192,
         n_threads=4,
         n_gpu_layers=0,
         verbose=False
     )
 
+
+def generate_story(topic: str) -> dict:
+    model = load_model()
+
     for attempt in range(1, 4):
         print(f"\nGerando história — tentativa {attempt}/3...")
 
         correction = ""
-
         if attempt > 1:
             correction = """
-CORREÇÃO OBRIGATÓRIA:
-A resposta anterior foi rejeitada porque estava incompleta.
-
-Gere novamente a história com EXATAMENTE 6 cenas.
-Inclua todas as cenas, numeradas de 1 a 6.
-Cada cena precisa conter narration e visual_description.
-Não encerre a resposta antes de completar o JSON.
+A resposta anterior estava incompleta ou inválida.
+Gere novamente e confira antes de responder:
+- JSON válido;
+- exatamente 6 cenas;
+- cenas numeradas de 1 a 6;
+- narration e visual_description preenchidos em todas as cenas;
+- title, hook e ending preenchidos.
+Responda somente com o JSON completo.
 """
 
         try:
@@ -147,11 +151,10 @@ Não encerre a resposta antes de completar o JSON.
                     {
                         "role": "system",
                         "content": (
-                            "Você é um roteirista profissional especializado "
-                            "em histórias curtas de entretenimento. "
-                            "Escreva em português brasileiro. "
-                            "Sua resposta deve ser exclusivamente um JSON "
-                            "válido e completo, sem texto adicional."
+                            "Você é um roteirista profissional de histórias "
+                            "curtas. Escreva em português brasileiro. "
+                            "Produza histórias originais, coerentes e "
+                            "específicas. Responda somente com JSON válido."
                         )
                     },
                     {
@@ -160,13 +163,12 @@ Não encerre a resposta antes de completar o JSON.
                     }
                 ],
                 response_format={"type": "json_object"},
-                temperature=0.7,
+                temperature=0.75,
                 top_p=0.9,
                 max_tokens=2500
             )
 
             content = response["choices"][0]["message"]["content"]
-
             if not content:
                 print("[AVISO] O modelo retornou uma resposta vazia.")
                 continue
@@ -177,28 +179,25 @@ Não encerre a resposta antes de completar o JSON.
                 print("História gerada e validada com sucesso!")
                 return story
 
-            print("[AVISO] Estrutura inválida.")
-            print(
-                f"Cenas encontradas: "
-                f"{len(story.get('scenes', [])) if isinstance(story, dict) and isinstance(story.get('scenes'), list) else 'inválidas'}"
+            scene_count = (
+                len(story.get("scenes", []))
+                if isinstance(story, dict)
+                and isinstance(story.get("scenes"), list)
+                else "inválido"
             )
-
             print(
-                json.dumps(
-                    story,
-                    ensure_ascii=False,
-                    indent=4
-                )
+                f"[AVISO] Estrutura inválida. "
+                f"Quantidade de cenas: {scene_count}"
             )
+            print(json.dumps(story, ensure_ascii=False, indent=4))
 
         except json.JSONDecodeError:
             print("[AVISO] O modelo retornou JSON inválido.")
-
         except Exception as error:
             print(f"[AVISO] Erro durante a geração: {error}")
 
     raise ValueError(
-        "Não foi possível gerar um roteiro válido após 3 tentativas."
+        "O Qwen3-4B não conseguiu gerar um roteiro válido após 3 tentativas."
     )
 
 
@@ -219,5 +218,4 @@ if __name__ == "__main__":
     )
 
     save_story(story, "output/story.json")
-
     print(f"História criada: {story['title']}")
