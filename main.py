@@ -44,6 +44,21 @@ def main():
     if not report["approved"]:
         raise SystemExit("Produção bloqueada: roteiro reprovado.")
 
+    print("\n[3/5] Executando Quality Agent...")
+
+quality_report = evaluate_story(story)
+
+save_json(quality_report, "output/quality_report.json")
+
+print(f"Qualidade: {quality_report['score']}/10")
+print(f"Status: {quality_report['status']}")
+
+for issue in quality_report["issues"]:
+    print(f"[AVISO] {issue}")
+
+if not quality_report["approved"]:
+    raise SystemExit("Produção bloqueada: qualidade insuficiente.")
+
     if report["manual_review_required"]:
         print("\nRevisão humana necessária antes da publicação.")
 
