@@ -15,19 +15,26 @@ de entretenimento em português brasileiro.
 
 TEMA: {topic}
 
-REQUISITOS:
-- Comece com um gancho muito interessante.
+REQUISITOS OBRIGATÓRIOS:
+- Comece com um gancho interessante.
 - Crie uma narrativa envolvente e coerente.
 - Desenvolva um conflito ou mistério.
 - Termine com uma conclusão satisfatória.
 - Use linguagem natural e fácil de narrar.
 - Não copie histórias existentes.
 - Não utilize pessoas reais.
-- Crie entre 4 e 6 cenas.
-- Cada cena deve ter uma narração e uma descrição visual.
+- Crie EXATAMENTE 6 cenas.
+- Numere as cenas de 1 até 6, sem pular números.
+- Cada cena deve possuir uma narração e uma descrição visual.
+- Cada cena deve acrescentar algo relevante à história.
 - Evite conteúdo que viole diretrizes de plataformas.
 
-Responda exclusivamente em JSON, seguindo esta estrutura:
+IMPORTANTE:
+Não produza apenas uma introdução.
+Não encerre a história antes da sexta cena.
+Não omita nenhum campo do JSON.
+
+Responda exclusivamente em JSON válido, seguindo esta estrutura:
 
 {{
     "title": "Título da história",
@@ -35,6 +42,31 @@ Responda exclusivamente em JSON, seguindo esta estrutura:
     "scenes": [
         {{
             "scene": 1,
+            "narration": "Texto narrado",
+            "visual_description": "Descrição visual"
+        }},
+        {{
+            "scene": 2,
+            "narration": "Texto narrado",
+            "visual_description": "Descrição visual"
+        }},
+        {{
+            "scene": 3,
+            "narration": "Texto narrado",
+            "visual_description": "Descrição visual"
+        }},
+        {{
+            "scene": 4,
+            "narration": "Texto narrado",
+            "visual_description": "Descrição visual"
+        }},
+        {{
+            "scene": 5,
+            "narration": "Texto narrado",
+            "visual_description": "Descrição visual"
+        }},
+        {{
+            "scene": 6,
             "narration": "Texto narrado",
             "visual_description": "Descrição visual"
         }}
@@ -51,6 +83,7 @@ def validate_story(story: dict) -> bool:
     for field in ["title", "hook", "ending"]:
         if not isinstance(story.get(field), str):
             return False
+
         if not story[field].strip():
             return False
 
@@ -59,16 +92,17 @@ def validate_story(story: dict) -> bool:
     if not isinstance(scenes, list) or not 4 <= len(scenes) <= 6:
         return False
 
-    for scene in scenes:
+    for index, scene in enumerate(scenes, start=1):
         if not isinstance(scene, dict):
             return False
 
-        if not isinstance(scene.get("scene"), int):
+        if scene.get("scene") != index:
             return False
 
         for field in ["narration", "visual_description"]:
             if not isinstance(scene.get(field), str):
                 return False
+
             if not scene[field].strip():
                 return False
 
@@ -91,42 +125,81 @@ def generate_story(topic: str) -> dict:
         verbose=False
     )
 
-    print("Modelo carregado. Gerando história...")
+    for attempt in range(1, 4):
+        print(f"\nGerando história — tentativa {attempt}/3...")
 
-    response = model.create_chat_completion(
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "Você é um roteirista profissional de histórias "
-                    "curtas. Responda sempre em português brasileiro "
-                    "e produza exclusivamente JSON válido."
+        correction = ""
+
+        if attempt > 1:
+            correction = """
+CORREÇÃO OBRIGATÓRIA:
+A resposta anterior foi rejeitada porque estava incompleta.
+
+Gere novamente a história com EXATAMENTE 6 cenas.
+Inclua todas as cenas, numeradas de 1 a 6.
+Cada cena precisa conter narration e visual_description.
+Não encerre a resposta antes de completar o JSON.
+"""
+
+        try:
+            response = model.create_chat_completion(
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "Você é um roteirista profissional especializado "
+                            "em histórias curtas de entretenimento. "
+                            "Escreva em português brasileiro. "
+                            "Sua resposta deve ser exclusivamente um JSON "
+                            "válido e completo, sem texto adicional."
+                        )
+                    },
+                    {
+                        "role": "user",
+                        "content": build_prompt(topic) + correction
+                    }
+                ],
+                response_format={"type": "json_object"},
+                temperature=0.7,
+                top_p=0.9,
+                max_tokens=2500
+            )
+
+            content = response["choices"][0]["message"]["content"]
+
+            if not content:
+                print("[AVISO] O modelo retornou uma resposta vazia.")
+                continue
+
+            story = json.loads(content)
+
+            if validate_story(story):
+                print("História gerada e validada com sucesso!")
+                return story
+
+            print("[AVISO] Estrutura inválida.")
+            print(
+                f"Cenas encontradas: "
+                f"{len(story.get('scenes', [])) if isinstance(story, dict) and isinstance(story.get('scenes'), list) else 'inválidas'}"
+            )
+
+            print(
+                json.dumps(
+                    story,
+                    ensure_ascii=False,
+                    indent=4
                 )
-            },
-            {
-                "role": "user",
-                "content": build_prompt(topic)
-            }
-        ],
-        response_format={"type": "json_object"},
-        temperature=0.8,
-        top_p=0.9,
-        max_tokens=1200
+            )
+
+        except json.JSONDecodeError:
+            print("[AVISO] O modelo retornou JSON inválido.")
+
+        except Exception as error:
+            print(f"[AVISO] Erro durante a geração: {error}")
+
+    raise ValueError(
+        "Não foi possível gerar um roteiro válido após 3 tentativas."
     )
-
-    content = response["choices"][0]["message"]["content"]
-
-    if not content:
-        raise ValueError("O modelo retornou uma resposta vazia.")
-
-    story = json.loads(content)
-
-    if not validate_story(story):
-        print("\n[DEBUG] O modelo gerou uma estrutura inválida:")
-        print(json.dumps(story, ensure_ascii=False, indent=4))
-        raise ValueError("O modelo gerou um roteiro inválido.")
-
-    return story
 
 
 def save_story(story: dict, output_path: str):
